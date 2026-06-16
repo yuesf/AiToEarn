@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { Injectable, Logger } from '@nestjs/common'
+import { ModelsConfigService } from '../ai/models-config/models-config.service'
 import { DraftGenerationMemoryContentType } from '@yikart/aitoearn-ai-shared'
+import { config } from '../../config'
 import { AppException, ResponseCode } from '@yikart/common'
 import {
   AiLog,
@@ -30,6 +32,7 @@ export class DraftGenerationMemoryService {
     private readonly aiLogRepository: AiLogRepository,
     private readonly materialRepository: MaterialRepository,
     private readonly plannerService: DraftGenerationPlannerService,
+    private readonly modelsConfigService: ModelsConfigService,
   ) {}
 
   async listMemories(userId: string, contentType?: DraftGenerationMemoryContentType) {
@@ -71,7 +74,8 @@ export class DraftGenerationMemoryService {
     }
 
     const prompt = this.buildMemoryPrompt(contentType, aiLogs, materials)
-    const result = await this.plannerService.generateMemoryItems(plannerModel, prompt)
+    const result = await this.plannerService.generateMemoryItems(plannerModel, prompt,
+      this.modelsConfigService.draftGenerationConfig.planner?.defaultModel ?? config.ai.draftGeneration.planner.defaultModel)
     const autoTexts = Array.from(new Set(result.items.map(item => item.text)))
     const items: DraftGenerationMemoryItem[] = autoTexts.slice(0, 20).map(text => ({
       id: randomUUID(),

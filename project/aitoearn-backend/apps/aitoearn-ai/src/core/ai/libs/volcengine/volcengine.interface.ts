@@ -224,6 +224,7 @@ export type VideoModel
     | 'doubao-seedance-2-0-fast-250428'
     | 'doubao-seedance-1-0-lite-t2v'
     | 'doubao-seedance-1-0-lite-i2v'
+    | 'doubao-seedance-1-5-pro-251215'
     | 'wan2-1-14b-t2v'
     | 'wan2-1-14b-i2v'
     | 'wan2-1-14b-flf2v'

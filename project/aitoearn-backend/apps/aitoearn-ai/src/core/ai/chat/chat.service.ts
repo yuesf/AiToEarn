@@ -11,6 +11,7 @@ import { AiLogChannel, AiLogRepository, AiLogStatus, AiLogType, AssetType, UserR
 import OpenAI from 'openai'
 import { from, merge, Observable } from 'rxjs'
 import { catchError, concatMap, ignoreElements, last, share } from 'rxjs/operators'
+import { z } from 'zod'
 import { config } from '../../../config'
 import { AiAvailabilityService } from '../../ai-availability'
 import { GeminiService } from '../libs/gemini/gemini.service'
@@ -25,6 +26,8 @@ import {
   UserClaudeChatProxyDto,
   UserGeminiGenerateContentDto,
 } from './chat.dto'
+
+type ChatModelConfig = { name: string; channel: AiLogChannel; scenes?: string[]; enabled?: boolean; pricing: ChatPricing }
 
 @Injectable()
 export class ChatService {
@@ -282,12 +285,15 @@ export class ChatService {
     let models = this.modelsConfigService.config.chat
 
     if (data.channel) {
-      models = models.filter(m => m.channel === data.channel)
+      models = models.filter((m: ChatModelConfig) => m.channel === data.channel)
     }
 
     if (data.scene) {
-      models = models.filter(m => m.scenes?.includes(data.scene!))
+      models = models.filter((m: ChatModelConfig) => m.scenes?.includes(data.scene!))
     }
+
+    // 过滤被管理页停用的模型
+    models = models.filter((m: any) => m.enabled !== false)
 
     return models
   }
@@ -325,7 +331,7 @@ export class ChatService {
     const { userId, userType, model, billingGroupId, source = CreditsConsumptionSource.AiChat, ...body } = params
 
     const modelConfig = (await this.getChatModelConfig({ userId, userType }))
-      .find(m => m.name === model)
+      .find((m: ChatModelConfig) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -462,7 +468,7 @@ export class ChatService {
 
     // 获取模型配置
     const modelConfig = (await this.getChatModelConfig({ userId, userType }))
-      .find(m => m.name === model)
+      .find((m: ChatModelConfig) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }

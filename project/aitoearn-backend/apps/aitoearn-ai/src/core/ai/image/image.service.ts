@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common'
-import { AiLogSettlementTaskType } from '@yikart/aitoearn-ai-shared'
+import { AiLogSettlementTaskType, videoGenerationModelSchema } from '@yikart/aitoearn-ai-shared'
 import { QueueService } from '@yikart/aitoearn-queue'
 import { AssetsService } from '@yikart/assets'
 import { AppException, CreditsConsumptionSource, CreditsType, getExtByMimeType, ImageType, ResponseCode, UserType } from '@yikart/common'
@@ -9,6 +9,7 @@ import parseDataUri from 'data-urls'
 import OpenAI from 'openai'
 import QRCode from 'qrcode'
 import sharp from 'sharp'
+import { z } from 'zod'
 
 import { GeminiService } from '../libs/gemini/gemini.service'
 import { OpenaiService } from '../libs/openai'
@@ -30,6 +31,8 @@ import {
 
 type Uploadable = File | Response
 
+type VideoGenerationModel = z.infer<typeof videoGenerationModelSchema>
+
 @Injectable()
 export class ImageService {
   private readonly logger = new Logger(ImageService.name)
@@ -48,8 +51,8 @@ export class ImageService {
 
   private resolveRuntimeImageModel(model: string, kind: 'generation' | 'edit'): string {
     const modelConfig = kind === 'generation'
-      ? this.modelsConfigService.config.image.generation.find(item => item.name === model)
-      : this.modelsConfigService.config.image.edit.find(item => item.name === model)
+      ? this.modelsConfigService.config.image.generation.find((item: { name: string; runtimeModel?: string }) => item.name === model)
+      : this.modelsConfigService.config.image.edit.find((item: { name: string; runtimeModel?: string }) => item.name === model)
 
     return modelConfig?.runtimeModel ?? model
   }
@@ -250,7 +253,7 @@ export class ImageService {
     let points: number
     if (modelConfig.fixedImagePricing && result.images.length > 0) {
       const imageSize = params.imageSize || '1K'
-      const pricingEntry = modelConfig.fixedImagePricing.find(p => p.resolution === imageSize)
+      const pricingEntry = modelConfig.fixedImagePricing.find((p: { resolution: string; price: number }) => p.resolution === imageSize)
       const pricePerImage = pricingEntry?.price ?? modelConfig.fixedImagePricing[0].price
       points = pricePerImage * result.images.length
     }
@@ -308,7 +311,7 @@ export class ImageService {
     model: 'gemini-3.1-flash-image-preview' | 'gemini-3-pro-image-preview',
   ) {
     const chatModels = this.modelsConfigService.config.chat
-    const modelConfig = chatModels.find(m => m.name === model)
+    const modelConfig = chatModels.find((m: { name: string }) => m.name === model)
     if (!modelConfig) {
       return null
     }
@@ -360,7 +363,7 @@ export class ImageService {
    */
   private async getImageModelPricing(model: string, kind: 'generation' | 'edit', userId?: string, userType?: UserType): Promise<number> {
     const list = kind === 'generation' ? await this.generationModelConfig({ userId, userType }) : await this.editModelConfig({ userId, userType })
-    const modelConfig = list.find(m => m.name === model)
+    const modelConfig = list.find((m: { name: string }) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel, 'model not found')
     }
@@ -469,7 +472,7 @@ export class ImageService {
    * @param data 查询参数，包含可选的 userId 和 userType，可用于后续个性化模型推荐
    */
   async generationModelConfig(_data: ImageGenerationModelsQueryDto) {
-    return this.modelsConfigService.config.image.generation
+    return this.modelsConfigService.config.image.generation.filter((m: any) => m.enabled !== false)
   }
 
   /**
@@ -477,7 +480,7 @@ export class ImageService {
    * @param data 查询参数，包含可选的 userId 和 userType，可用于后续个性化模型推荐
    */
   async editModelConfig(_data: ImageEditModelsQueryDto) {
-    return this.modelsConfigService.config.image.edit
+    return this.modelsConfigService.config.image.edit.filter((m: any) => m.enabled !== false)
   }
 
   /**

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { AccountType } from '@yikart/common'
+import { config } from '../../../config'
 import { ShortLinkModule } from '../../short-link/short-link.module'
 import { BilibiliModule } from '../platforms/bilibili/bilibili.module'
 import { ChannelSharedModule } from '../platforms/channel-shared.module'
@@ -35,21 +36,26 @@ import { PublishingService } from './publishing.service'
 import { EnqueuePublishingTaskScheduler } from './scheduler/enqueue-publishing-task.scheduler'
 import { PublishingStatusWatchdogScheduler } from './scheduler/publishing-status-watchdog.scheduler'
 
+const enabledPlatforms = config.channel.enabledPlatforms || []
+
+function isEnabled(platform: string): boolean {
+  return enabledPlatforms.includes(platform)
+}
+
 @Module({
   imports: [
     ChannelSharedModule,
     ShortLinkModule,
-    BilibiliModule,
-    PinterestModule,
-    KwaiModule,
-    YoutubeModule,
-    WxPlatModule,
-    MetaModule,
-    TiktokModule,
-    TwitterModule,
-    PinterestModule,
-    DouyinModule,
-    GoogleBusinessModule,
+    ...(isEnabled('bilibili') ? [BilibiliModule] : []),
+    ...(isEnabled('kwai') ? [KwaiModule] : []),
+    ...(isEnabled('youtube') ? [YoutubeModule] : []),
+    ...(isEnabled('facebook') || isEnabled('instagram') || isEnabled('threads') || isEnabled('linkedin') ? [MetaModule] : []),
+    ...(isEnabled('pinterest') ? [PinterestModule] : []),
+    ...(isEnabled('tiktok') ? [TiktokModule] : []),
+    ...(isEnabled('twitter') ? [TwitterModule] : []),
+    ...(isEnabled('wxPlat') ? [WxPlatModule] : []),
+    ...(isEnabled('douyin') ? [DouyinModule] : []),
+    ...(isEnabled('googleBusiness') ? [GoogleBusinessModule] : []),
   ],
   providers: [
     CredentialInvalidationService,
@@ -59,52 +65,54 @@ import { PublishingStatusWatchdogScheduler } from './scheduler/publishing-status
     ImmediatePublishPostConsumer,
     FinalizePublishPostConsumer,
     UpdatePublishedPostConsumer,
-    BilibiliPubService,
-    kwaiPubService,
-    PinterestPubService,
-    YoutubePubService,
-    WxGzhPubService,
-    FacebookPublishService,
-    InstagramPublishService,
-    ThreadsPublishService,
-    TiktokPubService,
-    LinkedinPublishService,
-    TwitterPubService,
-    DouyinPubService,
-    GoogleBusinessPubService,
+    ...(isEnabled('bilibili') ? [BilibiliPubService] : []),
+    ...(isEnabled('kwai') ? [kwaiPubService] : []),
+    ...(isEnabled('youtube') ? [YoutubePubService] : []),
+    ...(isEnabled('facebook') ? [FacebookPublishService] : []),
+    ...(isEnabled('instagram') ? [InstagramPublishService] : []),
+    ...(isEnabled('threads') ? [ThreadsPublishService] : []),
+    ...(isEnabled('tiktok') ? [TiktokPubService] : []),
+    ...(isEnabled('twitter') ? [TwitterPubService] : []),
+    ...(isEnabled('pinterest') ? [PinterestPubService] : []),
+    ...(isEnabled('linkedin') ? [LinkedinPublishService] : []),
+    ...(isEnabled('douyin') ? [DouyinPubService] : []),
+    ...(isEnabled('googleBusiness') ? [GoogleBusinessPubService] : []),
+    ...(isEnabled('wxPlat') ? [WxGzhPubService] : []),
     EnqueuePublishingTaskScheduler,
     PublishingStatusWatchdogScheduler,
     {
       provide: 'PUBLISHING_PROVIDERS',
       useFactory: (
-        bilibili: BilibiliPubService,
-        kwai: kwaiPubService,
-        youtube: YoutubePubService,
-        facebook: FacebookPublishService,
-        instagram: InstagramPublishService,
-        threads: ThreadsPublishService,
-        tiktok: TiktokPubService,
-        twitter: TwitterPubService,
-        pinterest: PinterestPubService,
-        linkedin: LinkedinPublishService,
-        douyin: DouyinPubService,
-        googleBusiness: GoogleBusinessPubService,
-        wxGzh: WxGzhPubService,
-      ) => ({
-        [AccountType.BILIBILI]: bilibili,
-        [AccountType.KWAI]: kwai,
-        [AccountType.YOUTUBE]: youtube,
-        [AccountType.FACEBOOK]: facebook,
-        [AccountType.INSTAGRAM]: instagram,
-        [AccountType.THREADS]: threads,
-        [AccountType.TIKTOK]: tiktok,
-        [AccountType.TWITTER]: twitter,
-        [AccountType.PINTEREST]: pinterest,
-        [AccountType.LINKEDIN]: linkedin,
-        [AccountType.Douyin]: douyin,
-        [AccountType.GOOGLE_BUSINESS]: googleBusiness,
-        [AccountType.WxGzh]: wxGzh,
-      }),
+        bilibili?: BilibiliPubService,
+        kwai?: kwaiPubService,
+        youtube?: YoutubePubService,
+        facebook?: FacebookPublishService,
+        instagram?: InstagramPublishService,
+        threads?: ThreadsPublishService,
+        tiktok?: TiktokPubService,
+        twitter?: TwitterPubService,
+        pinterest?: PinterestPubService,
+        linkedin?: LinkedinPublishService,
+        douyin?: DouyinPubService,
+        googleBusiness?: GoogleBusinessPubService,
+        wxGzh?: WxGzhPubService,
+      ) => {
+        const providers: Record<string, any> = {}
+        if (isEnabled('bilibili') && bilibili) providers[AccountType.BILIBILI] = bilibili
+        if (isEnabled('kwai') && kwai) providers[AccountType.KWAI] = kwai
+        if (isEnabled('youtube') && youtube) providers[AccountType.YOUTUBE] = youtube
+        if (isEnabled('facebook') && facebook) providers[AccountType.FACEBOOK] = facebook
+        if (isEnabled('instagram') && instagram) providers[AccountType.INSTAGRAM] = instagram
+        if (isEnabled('threads') && threads) providers[AccountType.THREADS] = threads
+        if (isEnabled('tiktok') && tiktok) providers[AccountType.TIKTOK] = tiktok
+        if (isEnabled('twitter') && twitter) providers[AccountType.TWITTER] = twitter
+        if (isEnabled('pinterest') && pinterest) providers[AccountType.PINTEREST] = pinterest
+        if (isEnabled('linkedin') && linkedin) providers[AccountType.LINKEDIN] = linkedin
+        if (isEnabled('douyin') && douyin) providers[AccountType.Douyin] = douyin
+        if (isEnabled('googleBusiness') && googleBusiness) providers[AccountType.GOOGLE_BUSINESS] = googleBusiness
+        if (isEnabled('wxPlat') && wxGzh) providers[AccountType.WxGzh] = wxGzh
+        return providers
+      },
       inject: [
         BilibiliPubService,
         kwaiPubService,

@@ -1,13 +1,14 @@
 import type { GrokVideoAiLog } from '../video-ai-log.interface'
 import type { UserVideoGenerationRequestDto } from '../video.dto'
 import { Injectable, Logger } from '@nestjs/common'
-import { AiLogSettlementSettledBy } from '@yikart/aitoearn-ai-shared'
+import { AiLogSettlementSettledBy, videoGenerationModelSchema } from '@yikart/aitoearn-ai-shared'
 import { QueueService } from '@yikart/aitoearn-queue'
 import { AssetsService, StorageProvider, VideoMetadataService } from '@yikart/assets'
 import { AppException, CreditsConsumptionSource, CreditsType, FileUtil, ResponseCode, UserType } from '@yikart/common'
 import { CreditsHelperService } from '@yikart/helpers'
 import { AiLog, AiLogChannel, AiLogRepository, AiLogStatus, AiLogType, AssetType } from '@yikart/mongodb'
 import { AxiosError } from 'axios'
+import { z } from 'zod'
 import { TaskStatus } from '../../../../common'
 import { config } from '../../../../config'
 import { AiAvailabilityService } from '../../../ai-availability/ai-availability.service'
@@ -34,6 +35,8 @@ export interface GrokVideoCallbackDto {
   videoUrl?: string
   error?: string
 }
+
+type VideoGenerationModel = z.infer<typeof videoGenerationModelSchema>
 
 @Injectable()
 export class GrokVideoService {
@@ -133,7 +136,7 @@ export class GrokVideoService {
   calculatePrice(params: { model: string, duration?: number, mode?: string }): number {
     const { model, duration, mode } = params
 
-    const modelConfig = this.modelsConfigService.config.video.generation.find(m => m.name === model)
+    const modelConfig = this.modelsConfigService.config.video.generation.find((m: VideoGenerationModel) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -141,7 +144,7 @@ export class GrokVideoService {
     const defaults = modelConfig.defaults || {}
     const finalDuration = duration || defaults.duration
 
-    const pricingConfig = modelConfig.pricing.find((pricing) => {
+    const pricingConfig = modelConfig.pricing.find((pricing: { duration?: number; mode?: string; price: number }) => {
       const durationMatch = !pricing.duration || !finalDuration || pricing.duration === finalDuration
       const modeMatch = mode ? pricing.mode === mode : !pricing.mode
       return durationMatch && modeMatch
@@ -155,7 +158,7 @@ export class GrokVideoService {
   }
 
   private resolveVideoEditDuration(model: string, requestedDuration?: number, metadataDuration?: number): number | undefined {
-    const modelConfig = this.modelsConfigService.config.video.generation.find(m => m.name === model)
+    const modelConfig = this.modelsConfigService.config.video.generation.find((m: VideoGenerationModel) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }

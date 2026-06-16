@@ -21,7 +21,7 @@ export class ImageController {
       userId: token?.id,
       userType: UserType.User,
     })
-    return response.map(item => ImageGenerationModelParamsVo.create(item))
+    return response.map((item: { name: string; description: string; tags: any[]; channel: string; enabled?: boolean; summary?: string; logo?: string; mainTag?: string; runtimeModel?: string; sizes?: string[]; qualities?: string[]; styles?: string[]; pricing: string }) => ImageGenerationModelParamsVo.create(item as any))
   }
 
   @ApiDoc({
@@ -35,7 +35,7 @@ export class ImageController {
       userId: token?.id,
       userType: UserType.User,
     })
-    return response.map(item => ImageEditModelParamsVo.create(item))
+    return response.map((item: { name: string; description: string; tags: any[]; channel: string; enabled?: boolean; summary?: string; logo?: string; mainTag?: string; runtimeModel?: string; sizes?: string[]; pricing: string; maxInputImages?: number }) => ImageEditModelParamsVo.create(item as any))
   }
 
   @ApiDoc({

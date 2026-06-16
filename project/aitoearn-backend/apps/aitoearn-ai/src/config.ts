@@ -76,6 +76,7 @@ export const aiModelsConfigSchema = z.object({
   chat: z.array(z.object({
     name: z.string(),
     description: z.string(),
+    enabled: z.boolean().optional(),
     summary: z.string().optional(),
     logo: z.string().optional(),
     tags: z.array(i18nObjectSchema).default([]),
@@ -94,6 +95,8 @@ export const aiModelsConfigSchema = z.object({
     generation: z.array(z.object({
       name: z.string(),
       description: z.string(),
+      enabled: z.boolean().optional(),
+      channel: z.string().optional(),
       summary: z.string().optional(),
       logo: z.string().optional(),
       tags: z.array(i18nObjectSchema).default([]),
@@ -107,6 +110,8 @@ export const aiModelsConfigSchema = z.object({
     edit: z.array(z.object({
       name: z.string(),
       description: z.string(),
+      enabled: z.boolean().optional(),
+      channel: z.string().optional(),
       summary: z.string().optional(),
       logo: z.string().optional(),
       tags: z.array(i18nObjectSchema).default([]),
@@ -121,6 +126,7 @@ export const aiModelsConfigSchema = z.object({
     generation: z.array(z.object({
       name: z.string(),
       description: z.string(),
+      enabled: z.boolean().optional(),
       summary: z.string().optional(),
       logo: z.string().optional(),
       tags: z.array(i18nObjectSchema).default([]),
@@ -207,6 +213,8 @@ export const aiConfigSchema = z.object({
     imageModels: z.array(z.object({
       model: z.string().describe('对外模型名'),
       displayName: z.string().describe('展示名称'),
+      enabled: z.boolean().optional().describe('是否启用，不设置默认为启用'),
+      channel: z.string().optional().describe('调用渠道，如 openai、volcengine、dashscope'),
       runtimeModel: z.string().optional().describe('实际调用的上游模型名'),
       queuePriority: z.number().int().min(1).max(2097152).optional().describe('BullMQ priority，数值越小优先级越高'),
       tags: z.array(i18nObjectSchema).default([]),

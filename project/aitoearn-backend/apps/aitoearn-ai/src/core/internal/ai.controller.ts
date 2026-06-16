@@ -169,9 +169,10 @@ export class AiController {
     response: ModelsConfigVo,
   })
   @Post('ai/models/config/get')
-  async getModelsConfig(): Promise<ModelsConfigVo> {
-    const config = this.modelsConfigService.config
-    return ModelsConfigVo.create(config)
+  async getModelsConfig(): Promise<any> {
+    const modelsConfig = this.modelsConfigService.config
+    const draftGenerationConfig = this.modelsConfigService.draftGenerationConfig
+    return { ...modelsConfig, draftGeneration: draftGenerationConfig }
   }
 
   @ApiDoc({
@@ -198,5 +199,23 @@ export class AiController {
   }) {
     const response = await this.chatService.getChatModelConfig(body)
     return response
+  }
+
+  @ApiDoc({
+    summary: 'Update AI Models Configuration (runtime patch)',
+  })
+  @Post('ai/models/config/patch')
+  async patchModelsConfig(@Body() patches: Record<string, any>) {
+    const updated = this.modelsConfigService.patchConfig(patches)
+    return updated
+  }
+
+  @ApiDoc({
+    summary: 'Reset AI Models Configuration to static defaults',
+  })
+  @Post('ai/models/config/reset')
+  async resetModelsConfig() {
+    const base = this.modelsConfigService.resetConfig()
+    return base
   }
 }

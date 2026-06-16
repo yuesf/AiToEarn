@@ -79,9 +79,17 @@ export const VideoModelVoSchema = z.object({
   pricing: z.array(VideoModelPricingVoSchema).describe('价格表'),
 })
 
+export const ChatModelVoSchema = z.object({
+  name: z.string().describe('模型名称'),
+  description: z.string().describe('模型描述'),
+  channel: z.string().describe('渠道'),
+})
+
 export const DraftGenerationPricingVoSchema = z.object({
   imageModels: z.array(ImageModelVoSchema).describe('图片生成模型价格列表'),
   videoModels: z.array(VideoModelVoSchema).describe('视频生成模型价格列表'),
+  chatModels: z.array(ChatModelVoSchema).optional().describe('草稿规划模型列表（scenes 包含 draft-generation 的 chat 模型）'),
+  defaultPlannerModel: z.string().optional().describe('默认规划模型名称'),
 })
 
 export type DraftGenerationPricingVoInput = z.input<typeof DraftGenerationPricingVoSchema>

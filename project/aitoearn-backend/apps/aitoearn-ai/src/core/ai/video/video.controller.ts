@@ -2,6 +2,8 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common'
 import { ApiTags } from '@nestjs/swagger'
 import { GetToken, Public, TokenInfo } from '@yikart/aitoearn-auth'
 import { ApiDoc, ParseObjectIdPipe, UserType } from '@yikart/common'
+import { z } from 'zod'
+import { videoGenerationModelSchema } from '@yikart/aitoearn-ai-shared'
 import { ListVideoTasksQueryDto, VideoGenerationRequestDto } from './video.dto'
 import { VideoService } from './video.service'
 import {
@@ -27,7 +29,7 @@ export class VideoController {
       userId: token?.id,
       userType: UserType.User,
     })
-    return response.map(item => VideoGenerationModelParamsVo.create(item))
+    return response.map((item: z.input<typeof videoGenerationModelSchema>) => VideoGenerationModelParamsVo.create(item as any))
   }
 
   @ApiDoc({

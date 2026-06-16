@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { AssetsService, VideoMetadataService } from '@yikart/assets'
 import { AppException, FileUtil, ResponseCode, UserType } from '@yikart/common'
+import { videoGenerationModelSchema } from '@yikart/aitoearn-ai-shared'
 import {
   AiLogChannel,
   AiLogRepository,
@@ -12,6 +13,7 @@ import {
   MediaType,
   UserRepository,
 } from '@yikart/mongodb'
+import { z } from 'zod'
 import { TaskStatus } from '../../../common'
 import { ModelsConfigService } from '../models-config'
 import { DashscopeVideoService } from './dashscope'
@@ -27,6 +29,8 @@ import {
 } from './video.dto'
 import { VideoTaskInput } from './video.vo'
 import { VolcengineVideoService } from './volcengine'
+
+type VideoGenerationModel = z.infer<typeof videoGenerationModelSchema>
 
 @Injectable()
 export class VideoService {
@@ -56,7 +60,7 @@ export class VideoService {
     mode?: string
     duration?: number
   }): Promise<number> {
-    const modelConfig = this.modelsConfigService.config.video.generation.find(m => m.name === params.model)
+    const modelConfig = this.modelsConfigService.config.video.generation.find((m: VideoGenerationModel) => m.name === params.model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -90,7 +94,7 @@ export class VideoService {
       }
     }
 
-    const modelConfig = this.modelsConfigService.config.video.generation.find(m => m.name === model)
+    const modelConfig = this.modelsConfigService.config.video.generation.find((m: VideoGenerationModel) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -291,7 +295,7 @@ export class VideoService {
    * 获取视频生成模型参数
    */
   async getVideoGenerationModelParams(_data: VideoGenerationModelsQueryDto) {
-    return this.modelsConfigService.config.video.generation
+    return this.modelsConfigService.config.video.generation.filter((m: any) => m.enabled !== false)
   }
 
   private async ensureSavedVideoMedia(aiLog: VideoAiLog): Promise<{ mediaId?: string, coverUrl?: string, groupId?: string }> {

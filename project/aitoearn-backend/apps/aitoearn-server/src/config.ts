@@ -173,6 +173,12 @@ export const channelConfigSchema = z.object({
   shortLink: z.object({
     baseUrl: z.string().default(''),
   }),
+  enabledPlatforms: z.array(z.string()).default([
+    'bilibili', 'douyin', 'kwai', 'google', 'googleBusiness',
+    'pinterest', 'tiktok', 'twitter', 'youtube',
+    'facebook', 'instagram', 'threads', 'linkedin',
+    'wxPlat', 'xiaohongshu',
+  ]).describe('启用的平台列表，不在列表中的平台将不会被加载'),
   bilibili: BilibiliSchema,
   douyin: DouyinSchema,
   kwai: kwaiSchema,

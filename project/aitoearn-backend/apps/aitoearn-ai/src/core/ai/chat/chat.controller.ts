@@ -30,7 +30,7 @@ export class ChatController {
       channel,
       scene,
     })
-    return response.map(item => ChatModelConfigVo.create(item))
+    return response.map((item: { name: string; description: string; channel: AiLogChannel; scenes?: string[]; tags: any[]; enabled?: boolean; summary?: string; logo?: string; mainTag?: string; pricing: any }) => ChatModelConfigVo.create(item as any))
   }
 
   @ApiDoc({

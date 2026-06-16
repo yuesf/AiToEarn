@@ -5,6 +5,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common'
 import {
   AiLogSettlementBillingMode,
   AiLogSettlementSettledBy,
+  videoGenerationModelSchema,
 } from '@yikart/aitoearn-ai-shared'
 import { QueueService } from '@yikart/aitoearn-queue'
 import { AssetsService, StorageProvider } from '@yikart/assets'
@@ -13,6 +14,7 @@ import { CreditsHelperService } from '@yikart/helpers'
 import { AiLog, AiLogChannel, AiLogRepository, AiLogStatus, AiLogType, AssetType } from '@yikart/mongodb'
 import { BigNumber } from 'bignumber.js'
 import { TaskStatus } from '../../../../common'
+import { z } from 'zod'
 import { config } from '../../../../config'
 import { AiAvailabilityService } from '../../../ai-availability/ai-availability.service'
 import {
@@ -32,6 +34,8 @@ import {
 import { ModelsConfigService } from '../../models-config'
 import { AsyncSettlementService } from '../../settlement'
 import { UserVolcengineGenerationRequestDto, VolcengineCallbackDto } from './volcengine.dto'
+
+type VideoGenerationModel = z.infer<typeof videoGenerationModelSchema>
 
 @Injectable()
 export class VolcengineVideoService {
@@ -191,7 +195,7 @@ export class VolcengineVideoService {
   }): Promise<number> {
     const { model, aspectRatio, resolution, duration } = params
 
-    const modelConfig = this.modelsConfigService.config.video.generation.find(m => m.name === model)
+    const modelConfig = this.modelsConfigService.config.video.generation.find((m: VideoGenerationModel) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -201,7 +205,7 @@ export class VolcengineVideoService {
     const finalResolution = resolution || defaults.resolution
     const finalDuration = duration || defaults.duration
 
-    const pricingConfig = modelConfig.pricing.find((pricing) => {
+    const pricingConfig = modelConfig.pricing.find((pricing: { aspectRatio?: string; resolution?: string; duration?: number; price: number }) => {
       const aspectRatioMatch = !pricing.aspectRatio || !finalAspectRatio || pricing.aspectRatio === finalAspectRatio
       const resolutionMatch = !pricing.resolution || !finalResolution || pricing.resolution === finalResolution
       const durationMatch = !pricing.duration || !finalDuration || pricing.duration === finalDuration
@@ -224,7 +228,7 @@ export class VolcengineVideoService {
   }
 
   private getModelConfig(model: string) {
-    const modelConfig = this.modelsConfigService.config.video.generation.find(m => m.name === model)
+    const modelConfig = this.modelsConfigService.config.video.generation.find((m: VideoGenerationModel) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }

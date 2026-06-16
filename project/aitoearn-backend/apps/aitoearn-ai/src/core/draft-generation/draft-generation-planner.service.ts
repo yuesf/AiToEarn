@@ -9,6 +9,7 @@ import { generateText, Output } from 'ai'
 import { z } from 'zod'
 import { config } from '../../config'
 import { AiAvailabilityService } from '../ai-availability'
+import { ModelsConfigService } from '../ai/models-config/models-config.service'
 
 export const VideoDraftPlanResultSchema = z.object({
   title: z.string().max(200).describe('Post title'),
@@ -32,6 +33,7 @@ type PlannerModelConfig = (typeof config.ai.models.chat)[number]
 interface BasePlanInput {
   userId: string
   plannerModel?: string
+  defaultPlannerModel?: string
   userPrompt?: string
   memoryItems: string[]
   referenceImageUrls?: string[]
@@ -68,11 +70,12 @@ export type AutoMemoryResult = z.infer<typeof AutoMemoryResultSchema>
 export class DraftGenerationPlannerService {
   constructor(
     private readonly aiAvailability: AiAvailabilityService,
+    private readonly modelsConfigService: ModelsConfigService,
   ) {}
 
   async planVideo(input: VideoPlanInput): Promise<{ plan: VideoDraftPlanResult, model: string }> {
-    const modelName = input.plannerModel ?? config.ai.draftGeneration.planner.defaultModel
-    const modelConfig = config.ai.models.chat.find(model => model.name === modelName && model.scenes?.includes('draft-generation'))
+    const modelName = input.plannerModel ?? input.defaultPlannerModel ?? config.ai.draftGeneration.planner.defaultModel
+    const modelConfig = this.getChatModels().find(model => model.name === modelName && model.scenes?.includes('draft-generation'))
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -82,8 +85,8 @@ export class DraftGenerationPlannerService {
   }
 
   async planImageText(input: ImageTextPlanInput): Promise<{ plan: ImageTextDraftPlanResult, model: string }> {
-    const modelName = input.plannerModel ?? config.ai.draftGeneration.planner.defaultModel
-    const modelConfig = config.ai.models.chat.find(model => model.name === modelName && model.scenes?.includes('draft-generation'))
+    const modelName = input.plannerModel ?? input.defaultPlannerModel ?? config.ai.draftGeneration.planner.defaultModel
+    const modelConfig = this.getChatModels().find(model => model.name === modelName && model.scenes?.includes('draft-generation'))
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -95,9 +98,9 @@ export class DraftGenerationPlannerService {
     return { plan, model: modelConfig.name }
   }
 
-  async generateMemoryItems(plannerModel: string | undefined, prompt: string): Promise<AutoMemoryResult> {
-    const modelName = plannerModel ?? config.ai.draftGeneration.planner.defaultModel
-    const modelConfig = config.ai.models.chat.find(model => model.name === modelName && model.scenes?.includes('draft-generation'))
+  async generateMemoryItems(plannerModel: string | undefined, prompt: string, defaultPlannerModel?: string): Promise<AutoMemoryResult> {
+    const modelName = plannerModel ?? defaultPlannerModel ?? config.ai.draftGeneration.planner.defaultModel
+    const modelConfig = this.getChatModels().find(model => model.name === modelName && model.scenes?.includes('draft-generation'))
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -296,6 +299,11 @@ ${this.formatList(input.memoryItems)}
       content.push({ type: 'file', data: new URL(FileUtil.buildUrl(referenceVideoUrl)), mediaType: 'video/mp4' })
     }
     return [{ role: 'user', content }]
+  }
+
+  /** 获取运行时 chat 模型列表 */
+  private getChatModels(): PlannerModelConfig[] {
+    return this.modelsConfigService.config.chat ?? config.ai.models.chat
   }
 
   private createPlannerModel(modelConfig: PlannerModelConfig): LanguageModel {

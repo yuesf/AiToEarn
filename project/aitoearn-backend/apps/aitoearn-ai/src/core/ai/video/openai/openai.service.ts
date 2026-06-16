@@ -1,13 +1,14 @@
 import type { OpenAIVideoAiLog } from '../video-ai-log.interface'
 import type { UserVideoGenerationRequestDto } from '../video.dto'
 import { BadRequestException, Injectable, Logger } from '@nestjs/common'
-import { AiLogSettlementSettledBy } from '@yikart/aitoearn-ai-shared'
+import { AiLogSettlementSettledBy, videoGenerationModelSchema } from '@yikart/aitoearn-ai-shared'
 import { QueueService } from '@yikart/aitoearn-queue'
 import { AssetsService, StorageProvider } from '@yikart/assets'
 import { AppException, CreditsConsumptionSource, CreditsType, FileUtil, ResponseCode, UserType } from '@yikart/common'
 import { CreditsHelperService } from '@yikart/helpers'
 import { AiLog, AiLogChannel, AiLogRepository, AiLogStatus, AiLogType, AssetType } from '@yikart/mongodb'
 import { TaskStatus } from '../../../../common'
+import { z } from 'zod'
 import { AiAvailabilityService } from '../../../ai-availability/ai-availability.service'
 import { OpenaiService as OpenaiLibService } from '../../libs/openai'
 import { ModelsConfigService } from '../../models-config'
@@ -19,6 +20,8 @@ import {
   UserOpenAIVideoRemixRequestDto,
   UserSoraCharacterCreateRequestDto,
 } from './openai.dto'
+
+type VideoGenerationModel = z.infer<typeof videoGenerationModelSchema>
 
 @Injectable()
 export class OpenAIVideoService {
@@ -85,7 +88,7 @@ export class OpenAIVideoService {
   }): Promise<number> {
     const { model, duration } = params
 
-    const modelConfig = this.modelsConfigService.config.video.generation.find(m => m.name === model)
+    const modelConfig = this.modelsConfigService.config.video.generation.find((m: VideoGenerationModel) => m.name === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -93,7 +96,7 @@ export class OpenAIVideoService {
     const defaults = modelConfig.defaults || {}
     const finalDuration = duration || defaults.duration
 
-    const pricingConfig = modelConfig.pricing.find((pricing) => {
+    const pricingConfig = modelConfig.pricing.find((pricing: { duration?: number; price: number }) => {
       const durationMatch = !pricing.duration || !finalDuration || pricing.duration === finalDuration
       return durationMatch
     })

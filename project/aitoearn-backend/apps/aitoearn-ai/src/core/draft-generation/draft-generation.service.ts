@@ -1,4 +1,5 @@
 import type { DraftGenerationData } from '@yikart/aitoearn-queue'
+import { ImageModelVoSchema } from '@yikart/aitoearn-ai-shared'
 import { AIMessage, HumanMessage } from '@langchain/core/messages'
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai'
 import { BadRequestException, Injectable, Logger } from '@nestjs/common'
@@ -26,6 +27,7 @@ import { AiAvailabilityService } from '../ai-availability'
 import { ImageService } from '../ai/image/image.service'
 import { calculatePricingPoints, ChatPricing } from '../ai/pricing/pricing-calculator'
 import { VideoService } from '../ai/video/video.service'
+import { ModelsConfigService } from '../ai/models-config/models-config.service'
 import { DraftGenerationMemoryService } from './draft-generation-memory.service'
 import { DraftGenerationPlannerService, ImageTextDraftPlanResult, VideoDraftPlanResult } from './draft-generation-planner.service'
 import { getCompatibleAccountTypes } from './draft-generation-platforms'
@@ -51,6 +53,8 @@ export class DraftGenerationError extends Error {
     this.name = 'DraftGenerationError'
   }
 }
+
+type ImageTextDraftModel = z.infer<typeof ImageModelVoSchema>
 
 const VideoDraftMetadataResultSchema = z.object({
   title: z.string().max(200).describe('TikTok video title'),
@@ -149,6 +153,7 @@ export class DraftGenerationService {
     private readonly mediaRepository: MediaRepository,
     private readonly draftGenerationPlannerService: DraftGenerationPlannerService,
     private readonly draftGenerationMemoryService: DraftGenerationMemoryService,
+    private readonly modelsConfigService: ModelsConfigService,
   ) { }
 
   async getTask(taskId: string, userId: string, userType: UserType) {
@@ -271,7 +276,7 @@ export class DraftGenerationService {
   }
 
   private getImageTextDraftModelConfig(model: string) {
-    const modelConfig = config.ai.draftGeneration.imageModels.find(m => m.model === model)
+    const modelConfig = this.modelsConfigService.draftGenerationConfig.imageModels.find((m: ImageTextDraftModel) => m.model === model)
     if (!modelConfig) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -281,7 +286,7 @@ export class DraftGenerationService {
 
   private getImageTextDraftPricingEntry(model: string, imageSize?: string) {
     const modelConfig = this.getImageTextDraftModelConfig(model)
-    const pricingEntry = modelConfig.pricing.find(p => p.resolution === (imageSize ?? '1K')) ?? modelConfig.pricing[0]
+    const pricingEntry = modelConfig.pricing.find((p: { resolution: string; pricePerImage: number }) => p.resolution === (imageSize ?? '1K')) ?? modelConfig.pricing[0]
     if (!pricingEntry) {
       throw new AppException(ResponseCode.InvalidModel)
     }
@@ -400,8 +405,8 @@ export class DraftGenerationService {
     const resolvedGroupId = await this.resolveDraftGroupId(userId, dto.groupId)
     const draftType = dto.draftType ?? 'draft'
     const queuePriority = modelConfig.queuePriority
-    const plannerModel = draftType === 'draft' ? dto.plannerModel ?? config.ai.draftGeneration.planner.defaultModel : undefined
-    if (plannerModel && !config.ai.models.chat.some(model => model.name === plannerModel && model.scenes?.includes('draft-generation'))) {
+    const plannerModel = draftType === 'draft' ? dto.plannerModel ?? (this.modelsConfigService.draftGenerationConfig.planner?.defaultModel ?? config.ai.draftGeneration.planner.defaultModel) : undefined
+    if (plannerModel && !this.modelsConfigService.config.chat?.some((model: any) => model.name === plannerModel && model.scenes?.includes('draft-generation'))) {
       throw new AppException(ResponseCode.InvalidModel)
     }
     const estimatedPoints = await this.estimateVideoDraftSubmissionPoints(userId, userType, { ...dto, resolution })
@@ -525,6 +530,7 @@ export class DraftGenerationService {
             userId,
             contentType: DraftGenerationMemoryContentType.Video,
             plannerModel: options?.plannerModel,
+            defaultPlannerModel: this.modelsConfigService.draftGenerationConfig.planner?.defaultModel ?? config.ai.draftGeneration.planner.defaultModel,
             userPrompt: options?.prompt,
             captionPrompt: options?.captionPrompt,
             memoryItems,
@@ -736,12 +742,24 @@ export class DraftGenerationService {
   // ==================== 图文草稿生成 ====================
 
   getDraftGenerationPricing(): DraftGenerationPricingVoInput {
-    const imageModels = config.ai.draftGeneration.imageModels
+    // 从运行时配置获取，包含模型管理页 patches 和 enabled 状态
+    const imageModels = this.modelsConfigService.draftGenerationConfig.imageModels
+      .filter((m: any) => m.enabled !== false)
 
-    const videoModels = config.ai.models.video.generation
-      .filter(v => v.channel === AiLogChannel.Grok)
+    // 读取运行时配置（包含管理页 patches）
+    const videoModels = this.modelsConfigService.config.video.generation
+      .filter((v: any) => v.enabled !== false)
 
-    return { imageModels, videoModels }
+    // 读取运行时 chat 模型（scenes 包含 draft-generation 且 enabled !== false）
+    const chatModels = this.modelsConfigService.config.chat
+      ?.filter((m: any) => m.scenes?.includes('draft-generation') && m.enabled !== false)
+      ?.map((m: any) => ({ name: m.name, description: m.description, channel: m.channel })) ?? []
+
+    // 默认规划模型
+    const defaultPlannerModel = this.modelsConfigService.draftGenerationConfig.planner?.defaultModel
+      ?? config.ai.draftGeneration.planner.defaultModel
+
+    return { imageModels, videoModels, chatModels, defaultPlannerModel }
   }
 
   /**
@@ -750,8 +768,8 @@ export class DraftGenerationService {
   async createImageTextDrafts(userId: string, userType: UserType, dto: CreateImageTextDraftDto): Promise<string[]> {
     const resolvedGroupId = await this.resolveDraftGroupId(userId, dto.groupId)
     const draftType = dto.draftType ?? 'draft'
-    const plannerModel = draftType === 'draft' ? dto.plannerModel ?? config.ai.draftGeneration.planner.defaultModel : undefined
-    if (plannerModel && !config.ai.models.chat.some(model => model.name === plannerModel && model.scenes?.includes('draft-generation'))) {
+    const plannerModel = draftType === 'draft' ? dto.plannerModel ?? (this.modelsConfigService.draftGenerationConfig.planner?.defaultModel ?? config.ai.draftGeneration.planner.defaultModel) : undefined
+    if (plannerModel && !this.modelsConfigService.config.chat?.some((model: any) => model.name === plannerModel && model.scenes?.includes('draft-generation'))) {
       throw new AppException(ResponseCode.InvalidModel)
     }
     const estimatedPoints = this.estimateImageTextDraftSubmissionPoints(dto)
@@ -894,6 +912,7 @@ export class DraftGenerationService {
             userId,
             contentType: DraftGenerationMemoryContentType.ImageText,
             plannerModel: options.plannerModel,
+            defaultPlannerModel: this.modelsConfigService.draftGenerationConfig.planner?.defaultModel ?? config.ai.draftGeneration.planner.defaultModel,
             userPrompt: options.prompt,
             captionPrompt: options.captionPrompt,
             memoryItems,

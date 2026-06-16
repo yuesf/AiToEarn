@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { AccountType } from '@yikart/common'
+import { config } from '../../../config'
 import { BilibiliModule } from './bilibili/bilibili.module'
 import { BilibiliService } from './bilibili/bilibili.service'
 import { ChannelSharedModule } from './channel-shared.module'
@@ -28,20 +29,26 @@ import { XiaohongshuService } from './xiaohongshu/xiaohongshu.service'
 import { YoutubeModule } from './youtube/youtube.module'
 import { YoutubeService } from './youtube/youtube.service'
 
+const enabledPlatforms = config.channel.enabledPlatforms || []
+
+function isEnabled(platform: string): boolean {
+  return enabledPlatforms.includes(platform)
+}
+
 @Module({
   imports: [
     ChannelSharedModule,
-    BilibiliModule,
-    KwaiModule,
-    MetaModule,
-    PinterestModule,
-    TiktokModule,
-    TwitterModule,
-    WxPlatModule,
-    XiaohongshuModule,
-    YoutubeModule,
-    DouyinModule,
-    GoogleBusinessModule,
+    ...(isEnabled('bilibili') ? [BilibiliModule] : []),
+    ...(isEnabled('kwai') ? [KwaiModule] : []),
+    ...(isEnabled('youtube') ? [YoutubeModule] : []),
+    ...(isEnabled('facebook') || isEnabled('instagram') || isEnabled('threads') || isEnabled('linkedin') ? [MetaModule] : []),
+    ...(isEnabled('pinterest') ? [PinterestModule] : []),
+    ...(isEnabled('tiktok') ? [TiktokModule] : []),
+    ...(isEnabled('twitter') ? [TwitterModule] : []),
+    ...(isEnabled('wxPlat') ? [WxPlatModule] : []),
+    ...(isEnabled('xiaohongshu') ? [XiaohongshuModule] : []),
+    ...(isEnabled('douyin') ? [DouyinModule] : []),
+    ...(isEnabled('googleBusiness') ? [GoogleBusinessModule] : []),
   ],
   controllers: [],
   providers: [
@@ -50,34 +57,36 @@ import { YoutubeService } from './youtube/youtube.service'
     {
       provide: 'CHANNEL_PROVIDERS',
       useFactory: (
-        bilibili: BilibiliService,
-        kwai: KwaiService,
-        youtube: YoutubeService,
-        facebook: FacebookService,
-        instagram: InstagramService,
-        threads: ThreadsService,
-        tiktok: TiktokService,
-        twitter: TwitterService,
-        pinterest: PinterestService,
-        linkedin: LinkedinService,
-        douyin: DouyinService,
-        xiaohongshu: XiaohongshuService,
-        googleBusiness: GoogleBusinessService,
-      ) => ({
-        [AccountType.BILIBILI]: bilibili,
-        [AccountType.KWAI]: kwai,
-        [AccountType.YOUTUBE]: youtube,
-        [AccountType.FACEBOOK]: facebook,
-        [AccountType.INSTAGRAM]: instagram,
-        [AccountType.THREADS]: threads,
-        [AccountType.TIKTOK]: tiktok,
-        [AccountType.TWITTER]: twitter,
-        [AccountType.PINTEREST]: pinterest,
-        [AccountType.LINKEDIN]: linkedin,
-        [AccountType.Douyin]: douyin,
-        [AccountType.Xhs]: xiaohongshu,
-        [AccountType.GOOGLE_BUSINESS]: googleBusiness,
-      }),
+        bilibili?: BilibiliService,
+        kwai?: KwaiService,
+        youtube?: YoutubeService,
+        facebook?: FacebookService,
+        instagram?: InstagramService,
+        threads?: ThreadsService,
+        tiktok?: TiktokService,
+        twitter?: TwitterService,
+        pinterest?: PinterestService,
+        linkedin?: LinkedinService,
+        douyin?: DouyinService,
+        xiaohongshu?: XiaohongshuService,
+        googleBusiness?: GoogleBusinessService,
+      ) => {
+        const providers: Record<string, any> = {}
+        if (isEnabled('bilibili') && bilibili) providers[AccountType.BILIBILI] = bilibili
+        if (isEnabled('kwai') && kwai) providers[AccountType.KWAI] = kwai
+        if (isEnabled('youtube') && youtube) providers[AccountType.YOUTUBE] = youtube
+        if (isEnabled('facebook') && facebook) providers[AccountType.FACEBOOK] = facebook
+        if (isEnabled('instagram') && instagram) providers[AccountType.INSTAGRAM] = instagram
+        if (isEnabled('threads') && threads) providers[AccountType.THREADS] = threads
+        if (isEnabled('tiktok') && tiktok) providers[AccountType.TIKTOK] = tiktok
+        if (isEnabled('twitter') && twitter) providers[AccountType.TWITTER] = twitter
+        if (isEnabled('pinterest') && pinterest) providers[AccountType.PINTEREST] = pinterest
+        if (isEnabled('linkedin') && linkedin) providers[AccountType.LINKEDIN] = linkedin
+        if (isEnabled('douyin') && douyin) providers[AccountType.Douyin] = douyin
+        if (isEnabled('xiaohongshu') && xiaohongshu) providers[AccountType.Xhs] = xiaohongshu
+        if (isEnabled('googleBusiness') && googleBusiness) providers[AccountType.GOOGLE_BUSINESS] = googleBusiness
+        return providers
+      },
       inject: [
         BilibiliService,
         KwaiService,
